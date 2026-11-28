@@ -1,28 +1,23 @@
-# .gitignore v.1.0.5
-
-# This file specifies intentionally untracked directories and files that Git should ignore.
-
-# Specific directories that should be ignored
-.cache/
-build/
-coverage/
-dist/
+# Shared by the author's plugins (the same block in all of them).
 node_modules/
-out/
-temp/
-tmp/
-
-# Specific files that should be ignored
-.DS_Store
-*:Zone.Identifier
-*.backup
-*.heapsnapshot
-*.heapprofile
-*.tsbuildinfo
+dist/
 *.tgz
 *.log
+.DS_Store
+
+# Never commit secrets, tokens or keys.
 .env
 .env.*
-!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
 
-# Package specific directories and files that should be ignored (mb-run --upgrade merges the .localignore .gitlocalignore files from packages)
+# ---- This repository ----
+# Build and test leftovers, and a Matterbridge started from this folder.
+.cache/
+coverage/
+temp/
+tmp/
+*.tsbuildinfo

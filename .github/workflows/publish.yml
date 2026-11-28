@@ -1,344 +1,232 @@
-# Publish to npm (plugin) v.2.0.7
-# Path: .github/workflows/publish.yml
-
+# Shared by homebridge-brother-printer, homebridge-comelit-doorbell, homebridge-ir-patio-heater,
+# homebridge-lg-thinq-connect, homebridge-ring-secure-video and matterbridge-wyze-robovac-plus: the same
+# file in all six. System packages a repository's tests need (ffmpeg for the camera plugins) are
+# listed in its .github/apt-packages, one per line, and installed only where that file exists. What a
+# repository checks before a release is its package.json's "release:check" script (its CI
+# checks, "verify", and anything only a release needs).
+#
+# Publishing a GitHub release (tag v + the version in package.json) publishes that version to npm.
+# A release published with no notes gets this version's CHANGELOG section ("## 1.2.0 - date", "## [1.2.0]" or "## 1.2.0 (date)") as
+# its notes, so they needn't be pasted. A stable version older than npm's "latest" (a fix for an
+# older major, or releases published out of order) never moves "latest" back: it gets "previous". "Run workflow" with a release's tag publishes a release that
+# already exists (one created before this workflow ran, or whose run failed).
+#
+# "build" checks and packs the release's code with no access to npm or to the release. "attach"
+# adds the package and its checksum to the release, and "publish" publishes that same package
+# with npm's trusted publishing: no token is stored anywhere, npm checks this workflow's GitHub
+# identity. Register the repository and publish.yml as the package's trusted publisher on
+# npmjs.com (package -> Settings -> Trusted publishing).
+#
+# After a stable version, npm's "beta" tag is removed if it points at a version that isn't newer
+# (the betas it came from, or an older stable), so "beta" only ever means a test version ahead of
+# "latest"; the next pre-release sets it again. This needs "Allow npm dist-tag" turned on for the
+# trusted publisher on npmjs.com; without it the step only warns, and the release still stands.
 name: Publish to npm
 
 on:
   release:
-    types: [created]
-  schedule:
-    - cron: '0 0 * * *' # Run daily at 00:00 UTC
+    types: [published]
   workflow_dispatch:
-
-concurrency:
-  group: npm-publish
-  cancel-in-progress: false
+    inputs:
+      tag:
+        description: An existing release's tag to publish (e.g. v1.2.0)
+        required: true
 
 permissions:
   contents: read
-  id-token: write # needed for npm trusted publishing (OIDC)
-  actions: read
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
 
 jobs:
-  publish-release:
-    name: Publish release to npm
-    if: github.event_name == 'release'
+  notes:
     runs-on: ubuntu-latest
-    # env:
-    #   PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
-
+    timeout-minutes: 5
+    permissions:
+      contents: write   # to fill in the release's notes; this job runs no repository or npm code
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
-
-      - name: Setup Node.js 24.x
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24.x'
-          cache: npm
-
-      - name: Verify Node.js version
-        run: node -v
-
-      - name: Verify Npm version
-        run: npm -v
-
-      - name: Select matterbridge branch
-        id: select_matterbridge_ref
-        shell: bash
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+      - name: Notes from the CHANGELOG, when the release has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          ref=$(node -p "require('./package.json').automator?.workflow || 'main'")
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Clone matterbridge repo branch ${{ steps.select_matterbridge_ref.outputs.ref }}
-        run: git clone --depth 1 --single-branch --no-tags -b ${{ steps.select_matterbridge_ref.outputs.ref }} https://github.com/Luligu/matterbridge.git ../matterbridge
-
-      - name: Install matterbridge dependencies
-        working-directory: ../matterbridge
-        run: npm ci --no-fund --no-audit
-
-      - name: Build matterbridge
-        working-directory: ../matterbridge
-        run: npm run build
-
-      - name: Link matterbridge globally
-        working-directory: ../matterbridge
-        run: npm link --no-fund --no-audit
-
-      - name: Install plugin dependencies
-        run: npm ci --no-fund --no-audit
-
-      - name: Link matterbridge in the plugin
-        run: npm link matterbridge --no-fund --no-audit
-
-      - name: Build the plugin
-        run: npm run build
-
-      - name: Typecheck the plugin
-        run: npm run typecheck
-
-      - name: Check the plugin frontend
-        id: check_frontend
-        shell: bash
-        run: echo "has_frontend=$(test -f apps/frontend/package.json && echo true || echo false)" >> $GITHUB_OUTPUT
-
-      - name: Install the frontend dependencies
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm ci --no-fund --no-audit
-
-      - name: Lint the plugin
-        run: npm run lint
-
-      - name: Build the frontend
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm run build
-
-      - name: Typecheck the frontend
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm run typecheck
-
-      - name: Lint the frontend
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm run lint
-
-      - name: Check config files
-        id: check_configs
-        shell: bash
-        run: |
-          echo "has_jest=$(test -f jest.config.js && echo true || echo false)" >> $GITHUB_OUTPUT
-          echo "has_vitest=$(test -f vitest.config.ts && echo true || echo false)" >> $GITHUB_OUTPUT
-
-      - name: Run Jest tests
-        if: steps.check_configs.outputs.has_jest == 'true'
-        shell: bash
-        run: |
-          npm run test -- --testTimeout=30000
-
-      - name: Run Vitest tests
-        if: steps.check_configs.outputs.has_vitest == 'true'
-        shell: bash
-        run: |
-          if [ "${{ steps.check_configs.outputs.has_jest }}" == "true" ]; then
-            npm run test:vitest -- --testTimeout=30000
-          else
-            npm run test -- --testTimeout=30000
+          body="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)" \
+            || { echo "::error::There is no release $TAG: create and publish it on GitHub first."; exit 1; }
+          if [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then echo "The release has notes."; exit 0; fi
+          version="${TAG#v}"
+          # The lines after "## <version>" up to the next "## "
+          awk -v v="$version" '
+            /^## / { if (found) exit; split($0, a, " "); h = a[2]; gsub(/^\[|\]$/, "", h); sub(/^v/, "", h); if (h == v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ -z "$(tr -d '[:space:]' < notes.md)" ]; then
+            echo "::error::The release has no notes, and CHANGELOG.md has no \"## $version\" section to take them from."; exit 1
           fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          echo "Notes added from CHANGELOG.md:"; cat notes.md
 
-      - name: Publish the plugin to npm with trusted publishing / OIDC
-        run: npm publish
-
-      # - name: Trigger Matterbridge Docker Build Main
-      #   if: env.PAT_TOKEN != ''
-      #   uses: actions/github-script@v8
-      #   with:
-      #     github-token: ${{ env.PAT_TOKEN }}
-      #     script: |
-      #       await github.rest.actions.createWorkflowDispatch({
-      #         owner: 'Luligu',
-      #         repo: 'matterbridge',
-      #         workflow_id: 'docker-buildx-latest.yml',
-      #         ref: 'main'
-      #       })
-
-  publish-dev:
-    name: Publish daily dev to npm and trigger matterbridge docker build dev
-    if: github.event_name != 'release'
+  build:
+    needs: notes
     runs-on: ubuntu-latest
-    env:
-      PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
-
+    timeout-minutes: 40
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
     steps:
-      - name: Select branch dev if exists, else default branch
-        id: select_ref
-        uses: actions/github-script@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const devBranch = 'dev';
-
-            const { data: repoInfo } = await github.rest.repos.get({ owner, repo });
-            const fallbackBranch = repoInfo.default_branch;
-
-            try {
-              await github.rest.repos.getBranch({ owner, repo, branch: devBranch });
-              core.setOutput('ref', devBranch);
-              core.info(`Using branch: ${devBranch}`);
-            } catch (e) {
-              if (e.status === 404) {
-                core.setOutput('ref', fallbackBranch);
-                core.info(`Branch '${devBranch}' not found; falling back to '${fallbackBranch}'`);
-              } else {
-                throw e;
-              }
-            }
-
-      - name: Checkout selected branch ${{ steps.select_ref.outputs.ref }}
-        uses: actions/checkout@v6
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          ref: ${{ steps.select_ref.outputs.ref }}
-
-      - name: Setup Node.js 24.x
-        uses: actions/setup-node@v6
-        with:
-          node-version: '24.x'
-          cache: npm
-
-      - name: Verify Node.js version
-        run: node -v
-
-      - name: Verify Npm version
-        run: npm -v
-
-      - name: Select matterbridge branch
-        id: select_matterbridge_ref
-        shell: bash
+          node-version: 24
+      - name: The release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          ref=$(node -p "require('./package.json').automator?.workflow || 'dev'")
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Clone matterbridge repo branch ${{ steps.select_matterbridge_ref.outputs.ref }}
-        run: git clone --depth 1 --single-branch --no-tags -b ${{ steps.select_matterbridge_ref.outputs.ref }} https://github.com/Luligu/matterbridge.git ../matterbridge
-
-      - name: Install matterbridge dependencies
-        working-directory: ../matterbridge
-        run: npm ci --no-fund --no-audit
-
-      - name: Build matterbridge
-        working-directory: ../matterbridge
-        run: npm run build
-
-      - name: Link matterbridge globally
-        working-directory: ../matterbridge
-        run: npm link --no-fund --no-audit
-
-      - name: Install plugin dependencies
-        run: npm ci --no-fund --no-audit
-
-      - name: Link matterbridge in the plugin
-        run: npm link matterbridge --no-fund --no-audit
-
-      - name: Build the plugin
-        run: npm run build
-
-      - name: Typecheck the plugin
-        run: npm run typecheck
-
-      - name: Check the plugin frontend
-        id: check_frontend
-        shell: bash
-        run: echo "has_frontend=$(test -f apps/frontend/package.json && echo true || echo false)" >> $GITHUB_OUTPUT
-
-      - name: Install the frontend dependencies
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm ci --no-fund --no-audit
-
-      - name: Lint the plugin
-        run: npm run lint
-
-      - name: Build the frontend
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm run build
-
-      - name: Typecheck the frontend
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm run typecheck
-
-      - name: Lint the frontend
-        if: steps.check_frontend.outputs.has_frontend == 'true'
-        working-directory: apps/frontend
-        run: npm run lint
-
-      - name: Check config files
-        id: check_configs
-        shell: bash
-        run: |
-          echo "has_jest=$(test -f jest.config.js && echo true || echo false)" >> $GITHUB_OUTPUT
-          echo "has_vitest=$(test -f vitest.config.ts && echo true || echo false)" >> $GITHUB_OUTPUT
-
-      - name: Run Jest tests
-        if: steps.check_configs.outputs.has_jest == 'true'
-        shell: bash
-        run: |
-          npm run test -- --testTimeout=30000
-
-      - name: Run Vitest tests
-        if: steps.check_configs.outputs.has_vitest == 'true'
-        shell: bash
-        run: |
-          if [ "${{ steps.check_configs.outputs.has_jest }}" == "true" ]; then
-            npm run test:vitest -- --testTimeout=30000
-          else
-            npm run test -- --testTimeout=30000
+          json="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,body)" \
+            || { echo "::error::There is no release $TAG: create and publish it on GitHub first."; exit 1; }
+          field() { printf '%s' "$json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s)[process.argv[1]]))" "$1"; }
+          if [ "$(field isDraft)" = true ]; then
+            echo "::error::Release $TAG is a draft: publish it on GitHub first."; exit 1
           fi
-
-      - name: Extract base version and date
-        id: vars
-        run: |
-          BASE=$(jq -r '.version' package.json)
-          DATE=$(date -u +'%Y%m%d')
-          SHA=$(git rev-parse --short=7 HEAD)
-          DEV_TAG="${BASE}-dev-${DATE}-${SHA}"
-          echo "dev_tag=$DEV_TAG"   >> $GITHUB_OUTPUT
-          echo "orig_sha=$SHA"      >> $GITHUB_OUTPUT
-
-      - name: Bump to version-dev-date-commit --no-git-tag-version --ignore-scripts tag ${{ steps.vars.outputs.dev_tag }}
-        run: npm version "${{ steps.vars.outputs.dev_tag }}" --no-git-tag-version --ignore-scripts
-
-      - name: Check if a new dev-publish is needed
-        id: check_new
-        run: |
-          # ensure npm can read the private or public registry
-          npm config set //registry.npmjs.org/:_authToken=$NODE_AUTH_TOKEN
-
-          # 1) grab the package name
-          PKG=$(node -p "require('./package.json').name")
-
-          # 2) fetch the currently-published 'dev' dist-tag (e.g. "3.0.0-dev-20250430-1a2b3c4")
-          PUBLISHED=$(npm view "$PKG" dist-tags.dev 2>/dev/null || echo "")
-
-          # 3) extract the SHA suffix (after the last dash)
-          PUBLISHED_SHA=${PUBLISHED##*-}
-
-          # 4) get the current commit short-SHA
-          CURRENT_SHA=${{ steps.vars.outputs.orig_sha }}
-
-          echo "Published dev tag: $PUBLISHED"
-          echo "Published SHA: $PUBLISHED_SHA"
-          echo "Current SHA: $CURRENT_SHA"
-
-          if [ "$PUBLISHED_SHA" = "$CURRENT_SHA" ]; then
-            # nothing new → skip
-            echo "✅ No new commits since last dev publish - skipping"
-            echo "should_publish=false" >> $GITHUB_OUTPUT
-          else
-            # new commit → proceed
-            echo "🚀 New commits detected - proceeding with dev publish"
-            echo "should_publish=true"  >> $GITHUB_OUTPUT
+          if [ -z "$(field body | tr -d '[:space:]')" ]; then
+            echo "::error::Release $TAG has no release notes (a Homebridge rule). Add the CHANGELOG section for this version, then run this again."; exit 1
           fi
-
-      - name: Publish the plugin to npm under dev tag with trusted publishing / OIDC
-        if: steps.check_new.outputs.should_publish  == 'true'
-        run: npm publish --tag dev
-
-      - name: Trigger Matterbridge Docker Build Dev
-        if: steps.check_new.outputs.should_publish  == 'true' && env.PAT_TOKEN != ''
-        uses: actions/github-script@v8
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != true ]; then
+            echo "::error::Issues are disabled on this repository (a Homebridge rule). Enable them in the repository settings."; exit 1
+          fi
+          { echo "tag=$TAG"; echo "prerelease=$(field isPrerelease)"; echo "version=${TAG#v}"; } >> "$GITHUB_OUTPUT"
+      - name: Check the tag and the pre-release box match package.json
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+        run: .github/scripts/check-release-tag.sh "$TAG" "$PRERELEASE"
+      - name: Downloaded system packages from earlier runs (cache)
+        if: hashFiles('.github/apt-packages') != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          github-token: ${{ env.PAT_TOKEN }}
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: 'Luligu',
-              repo: 'matterbridge',
-              workflow_id: 'docker-buildx-dev.yml',
-              ref: 'dev'
-            })
+          path: ~/.cache/apt-archives/*.deb
+          key: apt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/apt-packages') }}-${{ github.run_id }}
+          restore-keys: apt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/apt-packages') }}-
+      - name: System packages this repository's tests need (.github/apt-packages)
+        id: apt
+        if: hashFiles('.github/apt-packages') != ''
+        # A slow mirror can take minutes when nothing is cached (.github/scripts/apt-install.sh)
+        timeout-minutes: 25
+        run: .github/scripts/apt-install.sh
+      - run: npm ci
+      - name: This repository's checks (package.json "release:check")
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          REQUIRE_FFMPEG: '1'   # tests that use ffmpeg fail, not skip, without it; others ignore it
+        run: npm run release:check
+      - name: Pack
+        run: npm pack --ignore-scripts
+      - name: Checksum
+        run: sha256sum ./*.tgz | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: |
+            ./*.tgz
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  attach:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # to add files to the release; this job runs no repository or npm code
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - name: Add the package and its checksum to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          gh release upload "$TAG" ./*.tgz SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish:
+    needs: [build, attach]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write   # npm trusted publishing
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Use an npm with trusted publishing (11.5.1 or later), at an exact version
+        run: npm install -g --ignore-scripts npm@11.21.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - name: Publish the package "build" checked
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          # 1.3.0-dev-1: "dev" (Matterbridge's UI offers a plugin's dev version); any other
+          # pre-release (2.6.0-beta.1): "beta"; a stable version: "latest".
+          case "$VERSION" in
+            *-dev-*|*-git-*) dist=dev ;;
+            *-*)             dist=beta ;;
+            *)               dist=latest ;;
+          esac
+          # Never move "latest" back to an older version
+          if [ "$dist" = latest ]; then
+            name="$(tar -xOzf ./*.tgz package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).name')"
+            current="$(npm view "$name" dist-tags.latest 2>/dev/null || true)"
+            if [ -n "$current" ] && node -e '
+              const n = (v) => v.split(".").map(Number);
+              const [a, b] = [n(process.argv[1]), n(process.argv[2])];
+              for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) process.exit(a[i] < b[i] ? 0 : 1); }
+              process.exit(1);' "$VERSION" "$current"; then
+              echo "npm's latest is $current, newer than $VERSION: publishing $VERSION as \"previous\"."
+              dist=previous
+            fi
+          fi
+          npm publish ./*.tgz --access public --tag "$dist"
+      - name: Remove npm's "beta" tag once a stable version has caught up with it
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          case "$VERSION" in *-*) echo "$VERSION is a pre-release: \"beta\" stays."; exit 0 ;; esac
+          name="$(tar -xOzf ./*.tgz package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).name')"
+          beta="$(npm view "$name" dist-tags.beta --prefer-online 2>/dev/null || true)"
+          if [ -z "$beta" ]; then
+            echo "No \"beta\" tag."
+            exit 0
+          fi
+          # Is "beta" newer than this version? 2.9.0-beta.1 is newer than 2.8.3; 2.8.3-beta.2 and
+          # 2.8.0 are not (a pre-release comes before its own version).
+          if node -e '
+            const core = (v) => v.split("-")[0].split(".").map(Number);
+            const [b, v] = [core(process.argv[1]), core(process.argv[2])];
+            for (let i = 0; i < 3; i++) { if (b[i] !== v[i]) process.exit(b[i] > v[i] ? 0 : 1); }
+            process.exit(1);' "$beta" "$VERSION"; then
+            echo "npm's \"beta\" is $beta, newer than $VERSION: it stays."
+            exit 0
+          fi
+          if npm dist-tag rm "$name" beta; then
+            echo "Removed npm's \"beta\" tag (it pointed at $beta)."
+          else
+            echo "::warning::Couldn't remove npm's \"beta\" tag ($beta). Turn on \"Allow npm dist-tag\" for this trusted publisher on npmjs.com (package -> Settings -> Trusted publishing), or run: npm dist-tag rm $name beta"
+          fi

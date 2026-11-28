@@ -1,285 +1,179 @@
-// .oxlintrc.json v.1.2.0
-
-// This Oxlint configuration (shared between all matterbridge packages) is designed for a TypeScript project using ESM modules (Node.js) and a Vite/React/TypeScript frontend (browser).
-// Oxlint respects .gitignore.
-// Package specific directories and files that should be ignored are merged by mb-run --upgrade from the automator.ignore.oxlint value in the root package.json.
-
-// The base rules target the Node.js packages; the overrides below adapt them per area:
-// - Jest, Vitest and Bun test: relaxed rules for test files (.ts and .tsx);
-// - Frontend (apps/frontend): adds the React and jsx-a11y plugins and the browser environment;
-// - Frontend Vitest: extra relaxations for the frontend test files.
+// Shared oxlint setup (it replaced the shared eslint.config.mjs) for homebridge-brother-printer,
+// homebridge-comelit-doorbell, homebridge-ir-patio-heater, homebridge-lg-thinq-connect,
+// homebridge-ring-secure-video and matterbridge-wyze-robovac-plus: keep the copies the same apart from
+// the lines marked "this repository".
+//
+// It checks for bugs, not formatting: ESLint's and typescript-eslint's recommended rules, as
+// before. This repository's TypeScript files also get the type-aware rules (oxlint-tsgolint, on
+// TypeScript 7), mainly the promise checks: a promise that is neither awaited nor given a
+// .catch() turns a failure into an unhandled rejection, which can stop the whole bridge.
+// ESLint's no-dupe-args and no-octal, which oxlint lacks, come from .github/oxlint/sloppy-mode-rules.mjs.
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": [
-    "**/.cache/**",
-    "**/.git/**",
-    "**/build/**",
-    "**/coverage/**",
-    "**/dist/**",
-    "**/node_modules/**",
-    "**/out/**",
-    "**/screenshots/**",
-    "**/scripts/**",
-    "**/temp/**",
-    "**/tmp/**",
-    "**/package-lock.json",
-    "**/bun.lock"
-  ],
-  "env": {
-    "builtin": true,
-    "node": true
-  },
-  "options": {
-    "reportUnusedDisableDirectives": "warn",
-    "respectEslintDisableDirectives": false,
-    "typeAware": true,
-    "typeCheck": true,
-    "maxWarnings": 0
-  },
-  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "jsdoc", "promise"],
-  "categories": {
-    "correctness": "error",
-    "suspicious": "warn",
-    "restriction": "warn",
-    "perf": "warn",
-    "style": "off",
-    "pedantic": "off",
-    "nursery": "off"
-  },
+  "ignorePatterns": ["node_modules/**", "dist/**"], // this repository: node_modules/** and its own build output
+  "jsPlugins": ["./.github/oxlint/sloppy-mode-rules.mjs"],
+  "env": { "builtin": true, "node": true },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error", "maxWarnings": 0 },
+  "plugins": ["eslint", "typescript"],
+  "categories": { "correctness": "off" },
+  // ESLint's recommended rules, everywhere.
   "rules": {
-    "eslint/no-unused-vars": [
-      "warn",
-      {
-        "argsIgnorePattern": "^_",
-        "caughtErrorsIgnorePattern": "^_",
-        "destructuredArrayIgnorePattern": "^_",
-        "varsIgnorePattern": "^_",
-        "ignoreRestSiblings": true,
-        "reportUsedIgnorePattern": true
-      }
-    ],
-    "eslint/no-await-in-loop": "off",
-    "eslint/no-undefined": "off",
-    "eslint/no-void": "off",
-    "eslint/no-shadow": "off",
-    "eslint/no-extend-native": "off",
-    "eslint/no-inline-comments": "off",
-    "eslint/no-underscore-dangle": "off",
-    "eslint/class-methods-use-this": "off",
-    "eslint/no-plusplus": "off",
-    "eslint/no-console": "warn",
-    "eslint/no-new": "warn",
-    "eslint/no-param-reassign": "warn",
-    "eslint/max-lines": ["warn", { "max": 1000, "skipComments": true, "skipBlankLines": true }],
-    "eslint/max-lines-per-function": ["warn", { "max": 500, "skipComments": true, "skipBlankLines": true }],
-    "eslint/complexity": ["warn", { "max": 100 }],
-    "eslint/no-eval": "error",
-    "eslint/no-implied-eval": "error",
-    "eslint/no-use-before-define": ["error", { "classes": false, "functions": false, "allowNamedExports": true }],
-    "unicorn/require-post-message-target-origin": "off", // Node worker_threads postMessage does not use browser target origins.
-    "unicorn/prefer-add-event-listener": "off", // Node EventEmitter APIs use on/off consistently across the repo.
-    "unicorn/no-array-for-each": "off", // forEach is acceptable for side-effect iteration when it reads clearly.
-    "unicorn/consistent-function-scoping": "off", // Keep helper functions near the code they support when locality helps readability.
-    "unicorn/no-instanceof-array": "warn", // Array.isArray() also works across realms (iframes, worker contexts), instanceof Array does not.
-    "unicorn/prefer-includes": "warn", // includes() reads better than indexOf() !== -1 for existence checks.
-    "unicorn/no-useless-undefined": "warn", // Omit explicit undefined where it is already the default (initializers, return values, arguments).
-    "unicorn/no-negated-condition": "warn", // Put the positive branch first in if/else and ternaries for readability.
-    "oxc/no-async-endpoint-handlers": "off", // Express and WebSocket handlers may be async when errors are handled locally.
-    "oxc/no-accumulating-spread": "error", // Accumulating spread in loops is easy to miss and can be quadratic.
-    "oxc/no-const-enum": "error", // Avoid const enum emit/versioning surprises in published packages.
-    "oxc/no-map-spread": "off", // Object/array spread from maps is acceptable when it keeps code clearer.
-    "oxc/no-async-await": "off", // Keep async/await; replacing it can change scheduling/readability.
-    "oxc/no-optional-chaining": "off", // Keep optional chaining for safe nullable access.
-    "oxc/no-rest-spread-properties": "off", // Keep object rest/spread where cloning or omitting fields is intentional.
-    "typescript/no-misused-promises": "warn",
-    "typescript/require-await": "warn",
-    "typescript/consistent-type-imports": [
-      "warn",
-      {
-        "prefer": "type-imports",
-        "fixStyle": "inline-type-imports",
-        "disallowTypeAnnotations": false
-      }
-    ],
-    "typescript/only-throw-error": "warn",
-    "typescript/ban-ts-comment": "warn",
-    "typescript/prefer-nullish-coalescing": "warn",
-    "typescript/prefer-optional-chain": "warn",
-    "typescript/explicit-member-accessibility": "off", // Public is the TypeScript default; require modifiers only where visibility matters.
-    "typescript/no-deprecated": [
-      "warn",
-      {
-        "allow": ["ClusterType", "invokeBehaviorCommand", "invokeSubscribeHandler"]
-      }
-    ],
-    "node/no-process-env": "off", // Accessing environment variables is common and not a problem in this project
-    "node/no-top-level-await": "off", // The Matterbridge ecosystem is pure ESM (no "require" export condition anywhere), so there are no require(esm) consumers this rule would protect
-    "jsdoc/check-tag-names": ["warn", { "definedTags": ["created", "contributor", "remarks"] }],
-    "jsdoc/require-param": "warn",
-    "jsdoc/require-param-type": "warn",
-    "jsdoc/require-param-description": "warn",
-    "jsdoc/require-returns": "warn",
-    "jsdoc/require-returns-type": "warn",
-    "jsdoc/require-returns-description": "warn",
-    "jsdoc/require-throws-type": "warn",
-    "jsdoc/require-throws-description": "warn",
-    "jsdoc/require-property": "warn",
-    "jsdoc/require-property-name": "warn",
-    "jsdoc/require-property-description": "warn",
-    "jsdoc/require-property-type": "warn",
-    "import/no-default-export": "off", // We allow default exports for Matterbridge plugins
-    "import/no-relative-parent-imports": "off", // We allow relative parent imports
-    "import/newline-after-import": "warn", // Enforce a newline after import statements for better readability
-    "import/no-namespace": "warn", // Disallow namespace imports to encourage more explicit imports
-    "import/first": "warn", // Ensure all import statements are at the top of the file
-    "import/no-duplicates": "warn", // Disallow duplicate imports to avoid confusion and improve readability
-    "promise/no-nesting": "warn", // Avoid nesting promises to improve readability and maintainability
-    "promise/prefer-catch": "warn", // Encourage using .catch() for handling promise rejections instead of passing a second argument to .then()
-    "promise/param-names": "warn", // Enforce standard parameter names for Promise constructors
-    "promise/no-return-wrap": "warn" // Avoid wrapping values in Promise.resolve or Promise.reject when not needed
+    "eslint/constructor-super": "error",
+    "eslint/for-direction": "error",
+    "eslint/getter-return": "error",
+    "eslint/no-async-promise-executor": "error",
+    "eslint/no-case-declarations": "error",
+    "eslint/no-class-assign": "error",
+    "eslint/no-compare-neg-zero": "error",
+    "eslint/no-cond-assign": "error",
+    "eslint/no-const-assign": "error",
+    "eslint/no-constant-binary-expression": "error",
+    "eslint/no-constant-condition": "error",
+    "eslint/no-control-regex": "error",
+    "eslint/no-debugger": "error",
+    "eslint/no-delete-var": "error",
+    "sloppy-mode/no-dupe-args": "error",
+    "eslint/no-dupe-class-members": "error",
+    "eslint/no-dupe-else-if": "error",
+    "eslint/no-dupe-keys": "error",
+    "eslint/no-duplicate-case": "error",
+    "eslint/no-empty": "error",
+    "eslint/no-empty-character-class": "error",
+    "eslint/no-empty-pattern": "error",
+    "eslint/no-empty-static-block": "error",
+    "eslint/no-ex-assign": "error",
+    "eslint/no-extra-boolean-cast": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-func-assign": "error",
+    "eslint/no-global-assign": "error",
+    "eslint/no-import-assign": "error",
+    "eslint/no-invalid-regexp": "error",
+    "eslint/no-irregular-whitespace": "error",
+    "eslint/no-loss-of-precision": "error",
+    "eslint/no-misleading-character-class": "error",
+    "eslint/no-new-native-nonconstructor": "error",
+    "eslint/no-nonoctal-decimal-escape": "error",
+    "eslint/no-obj-calls": "error",
+    "sloppy-mode/no-octal": "error",
+    "eslint/no-prototype-builtins": "error",
+    "eslint/no-redeclare": "error",
+    "eslint/no-regex-spaces": "error",
+    "eslint/no-self-assign": "error",
+    "eslint/no-setter-return": "error",
+    "eslint/no-shadow-restricted-names": "error",
+    "eslint/no-sparse-arrays": "error",
+    "eslint/no-this-before-super": "error",
+    "eslint/no-unassigned-vars": "error",
+    "eslint/no-undef": "error",
+    "eslint/no-unexpected-multiline": "error",
+    "eslint/no-unreachable": "error",
+    "eslint/no-unsafe-finally": "error",
+    "eslint/no-unsafe-negation": "error",
+    "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-unused-labels": "error",
+    "eslint/no-unused-private-class-members": "error",
+    "eslint/no-unused-vars": "error",
+    "eslint/no-useless-assignment": "error",
+    "eslint/no-useless-backreference": "error",
+    "eslint/no-useless-catch": "error",
+    "eslint/no-useless-escape": "error",
+    "eslint/no-with": "error",
+    "eslint/preserve-caught-error": "error",
+    "eslint/require-yield": "error",
+    "eslint/use-isnan": "error",
+    "eslint/valid-typeof": "error"
   },
   "overrides": [
-    /* Jest */
+    // typescript-eslint's recommended rules and the shared checks, on this repository's TypeScript files.
     {
-      "files": ["**/test/**/*.{spec,test}.{ts,tsx}"],
-      "plugins": ["jest"],
-      "env": { "jest": true },
+      "files": ["**/*.ts"], // this repository
       "rules": {
-        "eslint/no-unused-vars": "off",
-        "eslint/no-new": "off",
-        "eslint/require-await": "off",
-        "eslint/no-empty-function": "off",
-        "eslint/max-lines-per-function": "off",
-        "eslint/max-lines": "off",
-        "eslint/complexity": "off",
-        "typescript/no-unsafe-type-assertion": "off",
+        "eslint/constructor-super": "off",
+        "eslint/getter-return": "off",
+        "eslint/no-class-assign": "off",
+        "eslint/no-const-assign": "off",
+        "sloppy-mode/no-dupe-args": "off",
+        "eslint/no-dupe-class-members": "off",
+        "eslint/no-dupe-keys": "off",
+        "eslint/no-func-assign": "off",
+        "eslint/no-import-assign": "off",
+        "eslint/no-new-native-nonconstructor": "off",
+        "eslint/no-obj-calls": "off",
+        "eslint/no-redeclare": "off",
+        "eslint/no-setter-return": "off",
+        "eslint/no-this-before-super": "off",
+        "eslint/no-undef": "off",
+        "eslint/no-unreachable": "off",
+        "eslint/no-unsafe-negation": "off",
+        "eslint/no-with": "off",
+        "eslint/no-array-constructor": "off",
+        "eslint/no-unused-expressions": "off",
+        "eslint/no-unused-vars": [
+                "error",
+                {
+                        "argsIgnorePattern": "^_",
+                        "varsIgnorePattern": "^_",
+                        "caughtErrors": "none"
+                }
+        ],
+        "eslint/no-var": "error",
+        "eslint/prefer-const": "error",
+        "eslint/prefer-rest-params": "error",
+        "eslint/prefer-spread": "error",
+        "typescript/ban-ts-comment": "error",
+        "typescript/no-array-constructor": "error",
+        "typescript/no-duplicate-enum-values": "error",
+        "typescript/no-empty-object-type": "error",
         "typescript/no-explicit-any": "off",
-        "typescript/require-await": "off",
-        "typescript/unbound-method": "off",
-        "typescript/no-deprecated": ["warn", { "allow": ["invokeBehaviorCommand", "invokeSubscribeHandler"] }],
-        "jest/require-to-throw-message": "off",
-        "jest/no-conditional-in-test": "off",
-        "jest/no-standalone-expect": "off",
-        "jsdoc/require-param": "off",
-        "jsdoc/require-param-type": "off",
-        "jsdoc/require-param-description": "off",
-        "jsdoc/require-returns": "off",
-        "jsdoc/require-returns-type": "off",
-        "jsdoc/require-returns-description": "off",
-        "jsdoc/require-throws-type": "off",
-        "jsdoc/require-throws-description": "off",
-        "jsdoc/require-property": "off",
-        "jsdoc/require-property-name": "off",
-        "jsdoc/require-property-description": "off",
-        "jsdoc/require-property-type": "off",
-        "import/first": "off",
-        "import/no-relative-parent-imports": "off"
+        "typescript/no-extra-non-null-assertion": "error",
+        "typescript/no-misused-new": "error",
+        "typescript/no-namespace": "error",
+        "typescript/no-non-null-asserted-optional-chain": "error",
+        "typescript/no-require-imports": "error",
+        "typescript/no-this-alias": "error",
+        "typescript/no-unnecessary-type-constraint": "error",
+        "typescript/no-unsafe-declaration-merging": "error",
+        "typescript/no-unsafe-function-type": "error",
+        "typescript/no-unused-expressions": "error",
+        "typescript/no-wrapper-object-types": "error",
+        "typescript/prefer-as-const": "error",
+        "typescript/prefer-namespace-keyword": "error",
+        "typescript/triple-slash-reference": "error",
+        "typescript/no-floating-promises": [
+                "error",
+                {
+                        "allowForKnownSafeCalls": [
+                                {
+                                        "from": "package",
+                                        "package": "node:test",
+                                        "name": [
+                                                "test",
+                                                "it",
+                                                "describe",
+                                                "suite"
+                                        ]
+                                }
+                        ]
+                }
+        ],
+        "typescript/no-misused-promises": "error",
+        "typescript/await-thenable": "error",
+        "eslint/eqeqeq": [
+                "error",
+                "smart"
+        ],
+        "eslint/no-console": "error",
+        "typescript/consistent-type-imports": [
+                "error",
+                {
+                        "fixStyle": "inline-type-imports"
+                }
+        ]
       }
     },
-    /* Vitest */
-    {
-      "files": ["**/vitest/**/*.{spec,test}.{ts,tsx}"],
-      "plugins": ["vitest"],
-      "env": { "vitest": true },
-      "rules": {
-        "eslint/no-unused-vars": "off",
-        "eslint/no-new": "off",
-        "eslint/require-await": "off",
-        "eslint/no-empty-function": "off",
-        "eslint/max-lines-per-function": "off",
-        "eslint/max-lines": "off",
-        "eslint/complexity": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/no-explicit-any": "off",
-        "typescript/require-await": "off",
-        "typescript/unbound-method": "off",
-        "typescript/no-deprecated": ["warn", { "allow": ["invokeBehaviorCommand", "invokeSubscribeHandler"] }],
-        "vitest/require-to-throw-message": "off",
-        "vitest/no-conditional-tests": "off",
-        "vitest/no-standalone-expect": "off",
-        "vitest/require-test-timeout": "off",
-        "vitest/require-mock-type-parameters": "off",
-        "jsdoc/require-param": "off",
-        "jsdoc/require-param-type": "off",
-        "jsdoc/require-param-description": "off",
-        "jsdoc/require-returns": "off",
-        "jsdoc/require-returns-type": "off",
-        "jsdoc/require-returns-description": "off",
-        "jsdoc/require-throws-type": "off",
-        "jsdoc/require-throws-description": "off",
-        "jsdoc/require-property": "off",
-        "jsdoc/require-property-name": "off",
-        "jsdoc/require-property-description": "off",
-        "jsdoc/require-property-type": "off",
-        "import/first": "off",
-        "import/no-relative-parent-imports": "off"
-      }
-    },
-    /* Bun test */
-    {
-      "files": ["**/buntest/**/*.{spec,test}.{ts,tsx}"],
-      "rules": {
-        "eslint/no-unused-vars": "off",
-        "eslint/no-new": "off",
-        "eslint/require-await": "off",
-        "eslint/no-empty-function": "off",
-        "eslint/max-lines-per-function": "off",
-        "eslint/max-lines": "off",
-        "eslint/complexity": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/no-explicit-any": "off",
-        "typescript/require-await": "off",
-        "typescript/unbound-method": "off",
-        "typescript/no-deprecated": ["warn", { "allow": ["invokeBehaviorCommand", "invokeSubscribeHandler"] }],
-        "jsdoc/require-param": "off",
-        "jsdoc/require-param-type": "off",
-        "jsdoc/require-param-description": "off",
-        "jsdoc/require-returns": "off",
-        "jsdoc/require-returns-type": "off",
-        "jsdoc/require-returns-description": "off",
-        "jsdoc/require-throws-type": "off",
-        "jsdoc/require-throws-description": "off",
-        "jsdoc/require-property": "off",
-        "jsdoc/require-property-name": "off",
-        "jsdoc/require-property-description": "off",
-        "jsdoc/require-property-type": "off",
-        "import/first": "off",
-        "import/no-relative-parent-imports": "off"
-      }
-    },
-    /* Frontend Vite/React: root rules plus React and jsx-a11y */
-    {
-      "files": ["apps/**/*.{ts,tsx}"],
-      "plugins": ["react", "jsx-a11y"], // "react-perf" — all four rules conflict with MUI patterns; not worth enabling
-      "env": { "node": false, "browser": true, "es2024": true },
-      "rules": {
-        "eslint/no-console": "off", // console logging is common in frontend code and not a problem
-        "eslint/no-use-before-define": "off", // function declarations are hoisted; common pattern in React
-        "typescript/explicit-function-return-type": "off", // React components/inline callbacks infer their return type
-        "typescript/explicit-module-boundary-types": "off", // return types on exported module boundaries clutter code with what TypeScript already infers
-        "typescript/no-import-type-side-effects": "off", // conflicts with the inline type-imports style
-        "typescript/prefer-nullish-coalescing": "off", // a ?? b only substitutes null/undefined; a || b also substitutes 0, "", false — prefer ?? for nullable state
-        "react/react-in-jsx-scope": "off", // React 17+ automatic JSX runtime needs no React import
-        "react/jsx-filename-extension": "off", // JSX lives in .tsx files in this project
-        "react/no-multi-comp": "off", // small colocated subcomponents (PayloadCell/PayloadDetail) are allowed
-        "react/no-array-index-key": "off", // the message feed has no stable id; index key is acceptable here
-        "react/forbid-component-props": "off", // MUI components often require passing through arbitrary props (e.g. `sx`), so we allow all component props
-        "react/jsx-no-literals": "off", // we allow string literals in JSX
-        "react/rule-suppression": "off", // sometimes necessary to suppress specific React Compiler rules
-        "react/todo": "off" // internal React Compiler limitations are not actionable application diagnostics
-      }
-    },
-    /* Frontend Vitest: extra relaxations on top of the Vitest override above */
-    {
-      "files": ["apps/**/vitest/**/*.{spec,test}.{ts,tsx}"],
-      "plugins": ["react"],
-      "rules": {
-        "typescript/no-non-null-assertion": "off", // tests often know values exist; ! is acceptable in test code
-        "typescript/non-nullable-type-assertion-style": "off", // tests often use it for concise non-null assertions
-        "typescript/no-misused-spread": "off", // test fixtures often use spread for concise object cloning and overrides
-        "react/jsx-no-constructed-context-values": "off", // test mocks can have inline context values
-        "import/no-unassigned-import": "off" // test setup imports don't need assignment (e.g., polyfills, fixtures)
-      }
-    }
+    // ---- This repository ----
+    // No `any`: values from devices, Matterbridge and the config get a type (or `unknown`, checked).
+    {"files": ["**/*.ts"], "rules": {"typescript/no-explicit-any": "error", "typescript/no-unsafe-argument": "error", "typescript/no-unsafe-assignment": "error", "typescript/no-unsafe-call": "error", "typescript/no-unsafe-member-access": "error", "typescript/no-unsafe-return": "error", "typescript/no-base-to-string": "error"}}
+    // -------------------------
   ]
 }
