@@ -1,0 +1,23 @@
+# Shared by the author's plugins (the same block in all of them).
+node_modules/
+dist/
+*.tgz
+*.log
+.DS_Store
+
+# Never commit secrets, tokens or keys.
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ---- This repository ----
+# Build and test leftovers, and a Matterbridge started from this folder.
+.cache/
+coverage/
+temp/
+tmp/
+*.tsbuildinfo

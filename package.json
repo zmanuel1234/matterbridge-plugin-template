@@ -1,0 +1,64 @@
+{
+  "name": "matterbridge-plugin-template",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Matterbridge Plugin Template",
+  "author": "Manuel Zamfir (based on Luligu/matterbridge-plugin-template by Luca Liguori)",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/zmanuel1234/matterbridge-plugin-template#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zmanuel1234/matterbridge-plugin-template.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zmanuel1234/matterbridge-plugin-template/issues"
+  },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/zmanuel1234"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://www.buymeacoffee.com/zmanuel"
+    }
+  ],
+  "type": "module",
+  "main": "dist/module.js",
+  "files": [
+    "dist",
+    "matterbridge-plugin-template.config.json",
+    "matterbridge-plugin-template.schema.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "check": "tsc -p .",
+    "lint": "oxlint",
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "dev:matterbridge": "npm install --no-save --no-fund --no-audit --ignore-scripts matterbridge@^3.11.0",
+    "prepublishOnly": "npm run verify",
+    "verify": "npm run dev:matterbridge && npm run check && npm run lint && npm run build && npm test && node .github/scripts/check-matterbridge.mjs",
+    "test:matrix": "npm run dev:matterbridge && npm run build && npm test",
+    "release:check": "npm run verify && node .github/scripts/check-matterbridge.mjs --release"
+  },
+  "keywords": [
+    "matterbridge",
+    "matterbridge-plugin",
+    "matter",
+    "plugin"
+  ],
+  "engines": {
+    "node": "^22.19.0 || ^24.0.0 || ^26.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "ajv": "8.20.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2008",
+    "tsx": "^4.23.15",
+    "typescript": "7.0.2"
+  }
+}
