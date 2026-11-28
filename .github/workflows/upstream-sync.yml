@@ -51,13 +51,20 @@ jobs:
           {
             echo "$UPSTREAM has $count commit(s) on \`$UPSTREAM_BRANCH\` that this template hasn't merged (newest first, at most 100 listed):"
             echo
-            git log --no-merges --max-count=100 --format="- [\`%h\`](https://github.com/$UPSTREAM/commit/%H) %s (%as)" HEAD..FETCH_HEAD
+            # A zero-width space after @ and # in the subjects, so that "@name" and "(#12)" don't
+            # mention people or link to this repository's issues (nor post anything upstream).
+            git log --no-merges --max-count=100 --format="- [\`%h\`](https://github.com/$UPSTREAM/commit/%H) %s (%as)" HEAD..FETCH_HEAD \
+              | sed -E 's/([@#])([A-Za-z0-9])/\1\xe2\x80\x8b\2/g'
             echo
             echo "Merge them by hand (README, \"Keeping up\"): where the official template changed something this template replaces, keep this template's version. This issue closes itself once they're merged."
           } > body.md
           if [ -n "$issue" ]; then
-            gh issue edit "$issue" --body-file body.md
-            echo "Updated issue #$issue ($count commits)."
+            # Editing doesn't notify anyone: a comment does, when the list changed.
+            if [ "$(gh issue view "$issue" --json body --jq .body)" != "$(cat body.md)" ]; then
+              gh issue edit "$issue" --body-file body.md
+              gh issue comment "$issue" --body "Updated: $count commit(s) not merged now."
+            fi
+            echo "Issue #$issue ($count commits)."
           else
             gh issue create --title "$title" --body-file body.md
           fi

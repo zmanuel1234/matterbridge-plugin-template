@@ -112,6 +112,8 @@ try {
   sources = readdirSync('src', { recursive: true }).map((f) => `src/${f}`).filter((f) => f.endsWith('.ts'))
 }
 sources = sources.filter((f) => f && !f.endsWith('.d.ts'))
+// Not tracked by git yet (a new file, or a folder inside some other repository): read src/ itself.
+if (!sources.length) sources = readdirSync('src', { recursive: true }).map((f) => `src/${f}`).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
 if (!sources.map(read).some((code) => /export default function|export \{[^}]*\bas default\b[^}]*\}|export default [A-Za-z_$][\w$]*\s*;/.test(code))) {
   fail('no file in src/ has a non-async "export default function" (the function Matterbridge calls to create the platform)')
 }
