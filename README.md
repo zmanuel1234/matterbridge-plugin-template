@@ -84,11 +84,11 @@ oxlint, and Apache-2.0. Different:
 ### Keeping up with Luligu's template
 
 Every Monday `.github/workflows/upstream-sync.yml` checks Luligu's template (branch `main`)
-and, when it has changed, opens a pull request from the `upstream-sync` branch. It needs
-**Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
-Resolve any conflicts in favour of the setup above (changes to the example and the settings files
-can usually be taken), run `npm run verify`, and merge with **Create a merge commit** (not squash),
-so the shared history continues. To do it by hand:
+and, when it has commits this one hasn't merged, opens an issue here listing them (or updates the
+open one); it closes the issue once they're merged. To merge them, resolve any conflicts in favour
+of the setup above (changes to the example and the settings files can usually be taken), run
+`npm run verify`, and open a pull request merged with **Create a merge commit** (not squash), so
+the shared history continues:
 
 ```
 git remote add upstream https://github.com/Luligu/matterbridge-plugin-template.git
