@@ -1,7 +1,7 @@
 {
   "name": "matterbridge-plugin-template",
   "version": "0.1.0",
-  "description": "A starting point for a Matterbridge plugin, with the same checks, workflows and release process as the author's other plugins.",
+  "description": "Matterbridge Plugin Template",
   "author": "Manuel Zamfir (based on Luligu/matterbridge-plugin-template by Luca Liguori)",
   "license": "Apache-2.0",
   "homepage": "https://github.com/zmanuel1234/matterbridge-plugin-template#readme",

@@ -38,6 +38,8 @@ if (!/^(@[^/]+\/)?matterbridge-/.test(name)) fail('package name must start with 
 if (pkg.type !== 'module') fail('package.json "type" must be "module" (Matterbridge loads only ES module plugins)')
 if (!pkg.main) fail('package.json needs a "main" entry point')
 if (!pkg.description) fail('package.json needs a description (Matterbridge shows it as the settings title)')
+// Matterbridge also names the plugin's log lines after its description: keep it a short name.
+else if (pkg.description.length > 40) fail(`package.json description is ${pkg.description.length} characters: Matterbridge names every log line after it, so keep it a short name (40 at most)`)
 if (!pkg.author) fail('package.json needs an author (Matterbridge shows it)')
 if (!pkg.license) fail('package.json needs a license')
 if (!/github\.com/.test(pkg.repository?.url ?? '')) fail('repository must point at the GitHub repository (Matterbridge links its README and CHANGELOG from it)')
