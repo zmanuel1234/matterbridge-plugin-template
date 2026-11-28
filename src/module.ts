@@ -7,6 +7,7 @@
  * @license Apache-2.0
  *
  * Copyright 2025, 2026, 2027 Luca Liguori.
+ * Changed by Manuel Zamfir (2026) for the setup of the author's other plugins: see README.md.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -105,7 +106,6 @@ export class TemplatePlatform extends MatterbridgeDynamicPlatform {
     this.log.info(`Platform ${this.config.name} configured successfully`);
   }
 
-  // oxlint-disable-next-line typescript/require-await
   override async onChangeLoggerLevel(logLevel: LogLevel): Promise<void> {
     this.log.info(`onChangeLoggerLevel called with: ${logLevel}`);
     // Change here the logger level of the api you use or of your devices

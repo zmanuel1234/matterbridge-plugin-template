@@ -1,9 +1,24 @@
 {
-  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node", "vitest/globals"],
-    "rootDir": ".",
-    "noEmit": true
+    "target": "ES2022",
+    "lib": [
+      "ES2022"
+    ],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "skipLibCheck": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["node"],
+    "noEmit": true,
+    "newLine": "lf"
   },
-  "include": ["src/**/*.ts", "vitest/**/*.ts"]
+  "include": [
+    "src",
+    "test"
+  ]
 }
