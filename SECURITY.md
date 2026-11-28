@@ -2,6 +2,11 @@
 
 ## Supported versions
 
+<!-- template only: tools/new-plugin.mjs removes this -->
+This template isn't published on npm: fixes go to its `main` branch. For a plugin made from it:
+
+<!-- /template only -->
+
 Only the latest release of `matterbridge-plugin-template` on npm gets security fixes. Please update to it before reporting.
 
 ## Reporting a vulnerability

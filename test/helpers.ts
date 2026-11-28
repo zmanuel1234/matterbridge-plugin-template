@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { PlatformMatterbridge } from 'matterbridge';
 import { VendorId } from 'matterbridge/matter';
 
-const home = path.join('.cache', 'test', 'TemplatePlugin');
+const home = path.join('.cache', 'test', 'matterbridge-plugin-template');
 
 /** What Matterbridge gives a platform when it creates it (PlatformMatterbridge). */
 export const matterbridge: PlatformMatterbridge = {

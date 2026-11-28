@@ -1,6 +1,7 @@
 {
   "name": "matterbridge-plugin-template",
   "version": "0.1.0",
+  "private": true,
   "description": "Matterbridge Plugin Template",
   "author": "Manuel Zamfir (based on Luligu/matterbridge-plugin-template by Luca Liguori)",
   "license": "Apache-2.0",

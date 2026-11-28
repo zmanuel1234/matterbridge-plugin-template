@@ -51,6 +51,10 @@ const replacements = [
   [/(?<!Luligu\/)matterbridge-plugin-template/g, name],
   [/TemplatePlatform/g, className],
   [/Matterbridge plugin template/gi, displayName],
+  // Luligu's header in src/module.ts.
+  ['This file contains the plugin template.', `This file contains the ${displayName} plugin.`],
+  // The notes that are only true of the template (README.md, SECURITY.md).
+  [/<!-- template only: [^>]*-->\n[\s\S]*?<!-- \/template only -->\n\n?/g, ''],
 ]
 for (const file of files) {
   let text
@@ -71,6 +75,8 @@ for (const file of files) {
 // and changelog.
 const updated = JSON.parse(readFileSync('package.json', 'utf8'))
 updated.version = '0.1.0'
+// The template isn't published; the plugin is.
+delete updated.private
 updated.description = displayName
 updated.author = 'Manuel Zamfir'
 writeFileSync('package.json', `${JSON.stringify(updated, null, 2)}\n`)

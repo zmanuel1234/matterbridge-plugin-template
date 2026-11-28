@@ -9,7 +9,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { MatterbridgeDynamicPlatform, type PlatformMatterbridge } from 'matterbridge';
+import { MatterbridgePlatform, type PlatformMatterbridge } from 'matterbridge';
 
 import { matterbridge } from './helpers.js';
 import type { AnsiLogger } from 'matterbridge/logger';
@@ -30,7 +30,8 @@ test("the built entry point's default export creates the platform", async () => 
   const log = { fatal() {}, error() {}, warn() {}, notice() {}, info() {}, debug() {} } as unknown as AnsiLogger;
   const config = JSON.parse(readFileSync(path.join(root, `${pkg.name}.config.json`), 'utf8')) as Record<string, unknown>;
   const platform = plugin.default(matterbridge, log, config);
-  assert.ok(platform instanceof MatterbridgeDynamicPlatform);
+  // The base class of both the dynamic and the accessory platform.
+  assert.ok(platform instanceof MatterbridgePlatform);
   await platform.onShutdown('test');
 });
 

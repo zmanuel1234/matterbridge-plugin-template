@@ -17,8 +17,13 @@ permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: upstream-sync
+
 jobs:
   sync:
+    # Not in a copy made with "Use this template" before tools/new-plugin.mjs removes this file.
+    if: github.repository == 'zmanuel1234/matterbridge-plugin-template'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -54,7 +54,7 @@ plugin's own.
 
 Kept from Luligu's template: the example platform (`src/module.ts`, with a change notice), the
 settings files (`matterbridge-plugin-template.config.json` and `.schema.json`), TypeScript 7 and
-oxlint, `.vscode`, and Apache-2.0. Different:
+oxlint, and Apache-2.0. Different:
 
 - **Linting:** the same oxlint rules as the other plugins (`.oxlintrc.json`: bugs, not
   formatting, with the type-aware promise checks); no oxfmt formatting.
@@ -102,6 +102,12 @@ git merge upstream/main
 - Node.js 22, 24 or 26.
 
 ## Installation
+
+<!-- template only: tools/new-plugin.mjs removes this -->
+> This template isn't published on npm (`private` in package.json): the npm package called
+> `matterbridge-plugin-template` is someone else's. The text below is for a plugin made from it.
+
+<!-- /template only -->
 
 In the Matterbridge frontend, install `matterbridge-plugin-template` from the **Plugins** section,
 or run:

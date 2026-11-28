@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Shared by the author's Matterbridge plugins (matterbridge-plugin-template and the plugins made
-// from it): the same file in all of them. package.json's "verify" runs it, and "release:check"
+// from it): meant to be the same file in all of them. package.json's "verify" runs it, and "release:check"
 // with --release.
 //
 // Checks the package against what Matterbridge's plugin manager requires before it loads a
@@ -8,7 +8,7 @@
 // Usage: node .github/scripts/check-matterbridge.mjs [--release]
 //   --release  also requires a CHANGELOG.md section for the version in package.json
 //              and the built entry point (run after `npm run build`).
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
 import console from 'node:console'
@@ -52,7 +52,7 @@ if (!pkg.keywords?.includes('matterbridge')) fail('keywords must include "matter
 for (const type of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies', 'bundledDependencies', 'bundleDependencies']) {
   const list = pkg[type]
   const names = Array.isArray(list) ? list : Object.keys(list ?? {})
-  const bad = names.filter((n) => /^(matterbridge|@matterbridge\/|@matter\/|@project-chip\/)/.test(n))
+  const bad = names.filter((n) => /^(matterbridge|@matter|@project-chip)/.test(n))
   if (bad.length) fail(`${type} lists ${bad.join(', ')}: Matterbridge refuses plugins that do (use "npm run dev:matterbridge")`)
 }
 
@@ -72,9 +72,9 @@ for (const major of [22, 24, 26]) {
 
 // The settings files Matterbridge reads from the plugin's folder: <name>.config.json (the default
 // config, copied when the plugin is added) and <name>.schema.json (the settings form).
-const base = name.replace(/^@[^/]+\//, '')
-const configFile = `${base}.config.json`
-const schemaFile = `${base}.schema.json`
+// Matterbridge uses the full package name, scope included.
+const configFile = `${name}.config.json`
+const schemaFile = `${name}.schema.json`
 const config = json(configFile)
 const schema = json(schemaFile)
 if (config) {
@@ -102,11 +102,18 @@ if (schema) {
 }
 
 // The plugin's own code exports the function Matterbridge calls to create the platform.
-const sources = execFileSync('git', ['ls-files', 'src/*.ts', 'src/**/*.ts'], { encoding: 'utf8' })
-  .split('\n')
-  .filter((f) => f && !f.endsWith('.d.ts'))
-if (!sources.map(read).some((code) => /export default (async )?function/.test(code))) {
-  fail('no file in src/ has "export default function" (the function Matterbridge calls to create the platform)')
+// Matterbridge calls it without awaiting it, so it must not be async (test/package.test.ts also
+// calls the built one).
+let sources
+try {
+  sources = execFileSync('git', ['ls-files', 'src/*.ts', 'src/**/*.ts'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n')
+} catch {
+  // Not a git checkout (a downloaded copy): every .ts file under src/.
+  sources = readdirSync('src', { recursive: true }).map((f) => `src/${f}`).filter((f) => f.endsWith('.ts'))
+}
+sources = sources.filter((f) => f && !f.endsWith('.d.ts'))
+if (!sources.map(read).some((code) => /export default function|export \{[^}]*\bas default\b[^}]*\}|export default [A-Za-z_$][\w$]*\s*;/.test(code))) {
+  fail('no file in src/ has a non-async "export default function" (the function Matterbridge calls to create the platform)')
 }
 
 // No scripts that run when a user installs the plugin from npm and could change their system.
