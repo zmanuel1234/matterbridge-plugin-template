@@ -68,8 +68,10 @@ oxlint, and Apache-2.0. Different:
   Either way it is never listed in `package.json`: Matterbridge refuses a plugin that lists it or
   matter.js in any dependency list.
 - **Workflows:** `ci.yml` (verify, the Node 22/24/26 matrix, npm signature audit), `publish.yml`
-  (trusted publishing when a GitHub release is published) and `dependency-review.yml`, shared byte
-  for byte with the other plugins, instead of Luligu's build, publish (which also publishes a dev
+  (trusted publishing when a GitHub release is published; the template's own releases only get
+  notes, never npm) and `dependency-review.yml`, shared byte for byte with the other plugins (apart
+  from `publish.yml`'s one `if:` line that skips the template itself, as in
+  homebridge-plugin-template), instead of Luligu's build, publish (which also publishes a dev
   version every night), codecov and chip-test workflows; GitHub's CodeQL default setup instead of
   `codeql.yml`; Dependabot, issue forms, `SECURITY.md` and `CHANGELOG.md`.
 - **Checks** run by `npm run verify` (`.github/scripts/check-matterbridge.mjs`): what Matterbridge's
