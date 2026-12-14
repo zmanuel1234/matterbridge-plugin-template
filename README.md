@@ -59,7 +59,9 @@ oxlint, and Apache-2.0. Different:
 - **Linting:** the same oxlint rules as the other plugins (`.oxlintrc.json`: bugs, not
   formatting, with the type-aware promise checks); no oxfmt formatting.
 - **Tests** with Node's test runner instead of Vitest: Luligu's test of the example, in strict
-  TypeScript (`test/module.test.ts`), and a test that loads the build the way Matterbridge's plugin
+  TypeScript (`test/module.test.ts`, with the devices in a Matter server node that is never
+  started; `test/v4only.cjs` keeps its mDNS on IPv4 for machines without IPv6 multicast, as in
+  matterbridge-wyze-robovac-plus), and a test that loads the build the way Matterbridge's plugin
   manager does (`test/package.test.ts`).
 - **Matterbridge for development** is installed with `--no-save` by `npm run dev:matterbridge`,
   which `verify` and `test:matrix` run first, instead of `npm link` to a global Matterbridge.
