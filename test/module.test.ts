@@ -1,17 +1,25 @@
 // The example platform, run against Matterbridge's real endpoint classes (Matterbridge itself is
 // installed by "npm run dev:matterbridge"): created, started with and without the device
 // selection, its command and attribute handlers called, configured and shut down.
+// The devices it registers go into the aggregator of a real Matter server node (strict validation,
+// never started), as Matterbridge does in bridge mode: since Matterbridge 3.11.6 a command only runs
+// on a device that is part of a node.
 //
 // The tests run in order: they share one platform, as Matterbridge creates one per plugin.
 // From Luligu/matterbridge-plugin-template's vitest/module.test.ts, on Node's test runner.
 
+import './v4only.cjs'; // test-only: Matter's mDNS on IPv4, as in matterbridge-wyze-robovac-plus
+import '@matter/nodejs'; // matter.js on Node.js (crypto, storage), as Matterbridge loads it
+
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { after, before, mock, test } from 'node:test';
 
 import type { MatterbridgeEndpoint } from 'matterbridge';
 import { AnsiLogger, LogLevel } from 'matterbridge/logger';
-import type { ActionContext } from 'matterbridge/matter';
+import { DeviceTypeId, Endpoint, Environment, ServerNode, VendorId, type ActionContext } from 'matterbridge/matter';
 import { OnOff, Thermostat } from 'matterbridge/matter/clusters';
+import { AggregatorEndpoint } from 'matterbridge/matter/endpoints';
 
 import initializePlugin, { TemplatePlatform, type TemplatePlatformConfig } from '../src/module.js';
 import { matterbridge } from './helpers.js';
@@ -60,13 +68,32 @@ interface PlatformInternals {
 
 let platform: TemplatePlatform;
 
-before(() => {
+/** The Matter server node, created but not started (no network), and its aggregator, which the devices are added to. */
+let server: ServerNode;
+let aggregator: Endpoint<AggregatorEndpoint>;
+
+before(async () => {
+  const environment = Environment.default;
+  environment.vars.set('path.root', path.join(matterbridge.matterbridgeDirectory, 'matterstorage'));
+  environment.vars.set('runtime.signals', false);
+  environment.vars.set('runtime.exitcode', false);
+  environment.vars.set('endpoint.validation', 'strict');
+  const product = { vendorId: VendorId(0xfff1), productId: 0x8000 };
+  server = await ServerNode.create({
+    id: 'TemplateTest',
+    environment,
+    productDescription: { name: 'TemplateTest', deviceType: DeviceTypeId(0x000e), ...product },
+    basicInformation: { ...product, vendorName: 'Test', productName: 'TemplateTest', nodeLabel: 'TemplateTest', hardwareVersion: 1, softwareVersion: 1 },
+  });
+  aggregator = new Endpoint(AggregatorEndpoint, { id: 'aggregator' });
+  await server.add(aggregator);
   mock.method(AnsiLogger.prototype, 'log', (_level: LogLevel, message: string) => {
     deviceLines.push(message);
   });
 });
 
-after(() => {
+after(async () => {
+  await server.close();
   mock.restoreAll();
 });
 
@@ -82,6 +109,7 @@ test('the default export creates the platform', () => {
   (platform as unknown as PlatformInternals).setMatterNode(
     async (_plugin, device) => {
       added.push(device);
+      await aggregator.add(device);
     },
     async () => undefined,
     async () => {
@@ -124,8 +152,9 @@ test("the devices' command and attribute handlers log what happened", async () =
   // The handlers only log; the cluster's current attributes don't matter to them.
   await outlet.executeCommandHandler('on', {}, 'onOff', {} as Parameters<typeof outlet.executeCommandHandler<'on'>>[3], outlet);
   await outlet.executeCommandHandler('off', {}, 'onOff', {} as Parameters<typeof outlet.executeCommandHandler<'off'>>[3], outlet);
-  outlet.emitCommand(OnOff, 'on', {}, offline);
-  outlet.emitCommand(OnOff, 'off', {}, offline);
+  // The real commands, run by the node: the handlers that react after a command has run log "executed".
+  await outlet.invokeBehaviorCommand(OnOff, 'on');
+  await outlet.invokeBehaviorCommand(OnOff, 'off');
   for (const line of ['Command on called on cluster onOff', 'Command off called on cluster onOff', 'Command on executed on cluster onOff', 'Command off executed on cluster onOff']) {
     assert.ok(deviceLines.includes(line), line);
   }
