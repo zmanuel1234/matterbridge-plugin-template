@@ -9,9 +9,9 @@
 // From Luligu/matterbridge-plugin-template's vitest/module.test.ts, on Node's test runner.
 
 import './v4only.cjs'; // test-only: Matter's mDNS on IPv4, as in matterbridge-wyze-robovac-plus
-import '@matter/nodejs'; // matter.js on Node.js (crypto, storage), as Matterbridge loads it
 
 import assert from 'node:assert/strict';
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, mock, test } from 'node:test';
 
@@ -68,13 +68,19 @@ interface PlatformInternals {
 
 let platform: TemplatePlatform;
 
-/** The Matter server node, created but not started (no network), and its aggregator, which the devices are added to. */
+/**
+ * The Matter server node and its aggregator, which the devices are added to. The node is created but
+ * not started: it only binds the mDNS port (5353, shared) and sends nothing.
+ */
 let server: ServerNode;
 let aggregator: Endpoint<AggregatorEndpoint>;
 
 before(async () => {
   const environment = Environment.default;
-  environment.vars.set('path.root', path.join(matterbridge.matterbridgeDirectory, 'matterstorage'));
+  // A fresh Matter storage every run, so no state is left from the last one.
+  const storage = path.join(matterbridge.matterbridgeDirectory, 'matterstorage');
+  rmSync(storage, { recursive: true, force: true });
+  environment.vars.set('path.root', storage);
   environment.vars.set('runtime.signals', false);
   environment.vars.set('runtime.exitcode', false);
   environment.vars.set('endpoint.validation', 'strict');
@@ -93,7 +99,7 @@ before(async () => {
 });
 
 after(async () => {
-  await server.close();
+  await server?.close(); // undefined if before() failed: keep its error visible
   mock.restoreAll();
 });
 
@@ -149,12 +155,12 @@ test("the devices' command and attribute handlers log what happened", async () =
   assert.ok(outlet && thermostat, 'both devices are registered');
 
   const offline = { fabric: undefined } as ActionContext;
-  // The handlers only log; the cluster's current attributes don't matter to them.
-  await outlet.executeCommandHandler('on', {}, 'onOff', {} as Parameters<typeof outlet.executeCommandHandler<'on'>>[3], outlet);
-  await outlet.executeCommandHandler('off', {}, 'onOff', {} as Parameters<typeof outlet.executeCommandHandler<'off'>>[3], outlet);
-  // The real commands, run by the node: the handlers that react after a command has run log "executed".
+  // The real commands, run by the node: the handlers log "called" before a command runs and
+  // "executed" after it has, and the command switches the outlet.
   await outlet.invokeBehaviorCommand(OnOff, 'on');
+  assert.equal(outlet.getAttribute(OnOff, 'onOff'), true);
   await outlet.invokeBehaviorCommand(OnOff, 'off');
+  assert.equal(outlet.getAttribute(OnOff, 'onOff'), false);
   for (const line of ['Command on called on cluster onOff', 'Command off called on cluster onOff', 'Command on executed on cluster onOff', 'Command off executed on cluster onOff']) {
     assert.ok(deviceLines.includes(line), line);
   }
